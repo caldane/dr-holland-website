@@ -1,6 +1,6 @@
 services:
   web:
-    image: 10.10.10.28:5000/dr-holland-website:latest
+    image: localhost:5000/dr-holland-website:latest
     restart: unless-stopped
     ports:
       - "${PORT:-3031}:80"
