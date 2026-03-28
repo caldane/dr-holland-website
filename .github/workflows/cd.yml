@@ -1,0 +1,38 @@
+name: Deploy to Production
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Build and Push Docker Images"]
+    types: [completed]
+    branches: [main]
+
+env:
+  REGISTRY: 10.10.10.28:5000
+  IMAGE_NAME: dr-holland-website
+  STACK_NAME: dr-holland-website
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    environment: Production
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Copy stack file to production host
+        run: |
+          scp -i ~/.ssh/github_runner_key -o StrictHostKeyChecking=no docker-compose.yml github-runner@10.10.10.28:/tmp/${{ env.STACK_NAME }}-stack.yml
+
+      - name: Deploy to production
+        run: |
+          ssh -i ~/.ssh/github_runner_key -o StrictHostKeyChecking=no github-runner@10.10.10.28 << 'EOF'
+            docker pull localhost:5000/${{ env.IMAGE_NAME }}:latest
+
+            docker compose -f /tmp/${{ env.STACK_NAME }}-stack.yml -p ${{ env.STACK_NAME }} up -d --force-recreate --remove-orphans
+
+            sleep 5
+            docker compose -f /tmp/${{ env.STACK_NAME }}-stack.yml -p ${{ env.STACK_NAME }} ps
+          EOF
